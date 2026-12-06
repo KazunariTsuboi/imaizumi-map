@@ -4,6 +4,7 @@ private/
 input/
 output/
 catalog.json
+!/docs/catalog.json
 all-territory-maps.html
 summary.json
 __pycache__/

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Build private territory catalog and per-area links from ZIP or directory. No input mutation."""
+"""Build territory catalog and per-area links from ZIP or directory. No input mutation."""
 import argparse, base64, collections, csv, io, json, math, re, unicodedata, zipfile, zlib
 from pathlib import Path
 from urllib.parse import urlsplit
+
+# Confirmed erroneous coordinate; match area, label and rounded coordinates.
+# A corrected coordinate for the same label remains eligible for display.
+EXCLUDED_POINTS = {('8-4-7', '1', 35.431662, 139.384815)}
 
 def norm(s): return unicodedata.normalize('NFKC',s).strip().translate(str.maketrans({'−':'-','–':'-','—':'-','ｰ':'-','ー':'-','‐':'-','‑':'-'}))
 def key(s): return tuple(map(int,s.split('-')))
@@ -43,6 +47,9 @@ def build(path):
             sig=(label,lat,lng)
             if sig in seen: duplicate+=1;stats['重複除去']+=1;continue
             seen.add(sig)
+            if (area,label,round(lat,6),round(lng,6)) in EXCLUDED_POINTS:
+                issue(area,line,'指定座標除外',original,'誤座標のため地図表示・矩形計算から除外（原CSV保持）')
+                continue
             if re.fullmatch(r'\d{1,8}(?:-\d{1,8})?(?:[Ff])?',label):
                 if label!=original: issue(area,line,'番号表記補正',original,label)
                 numbers[label].add((lat,lng))
@@ -66,7 +73,7 @@ def build(path):
     return dict(sorted(areas.items(),key=lambda kv:key(kv[0]))),issues,stats
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);p.add_argument('--output',type=Path,required=True);p.add_argument('--base-url',default='');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);p.add_argument('--output',type=Path,required=True);p.add_argument('--base-url',default='');p.add_argument('--publish-catalog',action='store_true',help='Copy full coordinate catalog into docs/ for public access');a=p.parse_args()
     if 'docs' in a.output.resolve().parts: p.error('Private output must not be under docs/')
     if a.base_url:
         u=urlsplit(a.base_url)
@@ -75,13 +82,15 @@ def main():
     catalog={'version':2,'areas':list(areas.values())}
     packed=json.dumps(catalog,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     (out/'catalog.json').write_text(packed,encoding='utf-8')
+    if a.publish_catalog:
+        (Path(__file__).resolve().parents[1]/'docs/catalog.json').write_text(packed,encoding='utf-8')
     template=(Path(__file__).resolve().parents[1]/'docs/index.html').read_text(encoding='utf-8')
     assert 'const EMBEDDED = null;' in template
     (out/'all-territory-maps.html').write_text(template.replace('const EMBEDDED = null;','const EMBEDDED = '+packed+';',1),encoding='utf-8')
     with (out/'review.csv').open('w',encoding='utf-8-sig',newline='') as f:
         w=csv.writer(f);w.writerow(['区域','CSV行','種類','元の値','処理']);w.writerows(issues)
     with (out/'map_links.csv').open('w',encoding='utf-8-sig',newline='') as f:
-        w=csv.writer(f);w.writerow(['区域番号','地点数','要確認ピン','座標なし','重複除去','地図URL（サイトURL未設定の場合はフラグメント）']);w.writerows([d['a'],len(d['p']),sum(bool(x[3]) for x in d['p']),d['s'],d['d'],a.base_url+'#'+encode(d)] for d in areas.values())
+        w=csv.writer(f);w.writerow(['区域番号','地点数','要確認ピン','座標なし','重複除去','地図URL（サイトURL未設定の場合はフラグメント）']);w.writerows([d['a'],len(d['p']),sum(bool(x[3]) for x in d['p']),d['s'],d['d'],a.base_url+'#area='+d['a']] for d in areas.values())
     report={'areas':len(areas),'mapped_areas':sum(bool(d['p']) for d in areas.values()),'pins':sum(len(d['p']) for d in areas.values()),'flagged_pins':sum(bool(x[3]) for d in areas.values() for x in d['p']),'stats':dict(stats),'empty_areas':[d['a'] for d in areas.values() if not d['p']]}
     (out/'summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(report,ensure_ascii=False,indent=2))
 if __name__=='__main__':main()

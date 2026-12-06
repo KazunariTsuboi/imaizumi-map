@@ -1,0 +1,9 @@
+*.csv
+*.zip
+private/
+input/
+output/
+catalog.json
+all-territory-maps.html
+summary.json
+__pycache__/

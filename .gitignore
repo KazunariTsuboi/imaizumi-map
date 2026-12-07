@@ -1,4 +1,5 @@
 *.csv
+!/data/*.csv
 *.zip
 private/
 input/

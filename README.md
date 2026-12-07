@@ -8,25 +8,32 @@
 - 地理院淡色地図が既定。右上で標準地図と切り替え可能。HTTP(S)配信時のみOpenStreetMapも選択可。ネット接続が必要です。
 - 青は通常の地点、橙は要確認。座標なしの2区域は一覧から選べますが矩形は表示しません。
 
-## GitHub Pages
-既存リポジトリにこのZIPの内容を上書きし、`docs/index.html` と `docs/catalog.json` をコミットしてください。Settings → Pages → Deploy from a branch → main /docs の設定は従来通りです。
+## GitHub Pages（自動デプロイ）
+Settings → Pages → Build and deployment → Source を **GitHub Actions** に設定してください（初回のみ）。
+`main` の `data/`、`docs/`、`scripts/`、ワークフローが更新されると、Actions が CSV から `docs/catalog.json` を再生成し、`docs/` を公開します。生成物を再コミットする必要はありません。Actions タブから手動実行も可能です。
 
-- 全区域: `https://OWNER.github.io/REPO/`
-- 個別区域: `https://OWNER.github.io/REPO/#area=2-1-1`
+- 全区域: https://kazunaritsuboi.github.io/imaizumi-map/
+- 個別区域: https://kazunaritsuboi.github.io/imaizumi-map/#area=2-1-1
 - 旧 `#v1...` / `#v2...` リンクも、対応する区域が現行カタログにあればその区域を開きます（カタログの最新版優先）。
 
-**公開承認済みとのご指定に基づき、docs/catalog.json には全区域の実座標と番号・要確認情報が含まれます。サイトを訪問しなくてもJSONを直接取得できます。アクセス認証はありません。** 元CSV、確認CSV、作業用出力は引き続きGitの対象外です。
+**公開リポジトリの `data/` には元CSV、公開サイトには全区域の座標が含まれます。アクセス認証はありません。公開可能なデータだけを登録してください。**
+
+## 日常のデータ更新
+`data/` が正本です。ファイル名を区域番号（例: `2-1-1.csv`）にして直下に配置してください。
+
+- 新規区域: CSVを追加する。
+- 座標や番号の変更: 同名CSVを置き換える。
+- 区域の削除: 該当CSVを削除する。
+- 区域番号の変更: CSVをリネームする（古い区域URLは無効）。
+
+GitHubのWeb画面から直接編集・追加・削除して `main` にコミットするだけでも反映されます。`docs/catalog.json` は手作業で編集しないでください。公開処理中に再生成されます（リポジトリ内の旧版は初期スナップショットです）。CSVがゼロ件の場合や不正・重複した区域番号、予期しないヘッダーがある場合は、公開を止めて既存サイトを維持します。従来通り不正座標は表示から除外し、番号の誤変換は確認表示します。
 
 ## ローカル確認
-リポジトリのルートで `python3 -m http.server 8000 --bind 127.0.0.1` を実行し、`http://localhost:8000/docs/` を開く。HTML直接起動時は同梱の単体プレビューを使用してください。
-
-## データ更新
 ```bash
-python3 scripts/build_maps.py ./input.zip --output ./output --publish-catalog --base-url https://OWNER.github.io/REPO/
+python3 scripts/build_maps.py data --output output --publish-catalog --base-url https://kazunaritsuboi.github.io/imaizumi-map/
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
-入力はZIP・CSVフォルダ・単一CSVに対応。元のデータは変更しません。`--publish-catalog` 指定時だけ公開用カタログを更新。`output/map_links.csv` は短い個別区域URLの一覧、`review.csv` は確認一覧、`summary.json` は集計、`all-territory-maps.html` はローカル単体プレビューです。座標は地図表示用に小数点6桁に丸めます。
-
-区域カードへのリンク設定、GitHubへのpush、実際の外部地図タイル取得は未実施です。
+http://localhost:8000/docs/ を開いてください。`output/` には確認一覧、区域URL一覧、集計、単体プレビューも出力されます。元CSVは変更せず、表示用座標のみ小数点6桁に丸めます。
 
 ## v4.1 座標除外
 区域 8-4-7 の番号1の誤座標（35.431662, 139.384815、表示用丸め後）だけを除外しています。個別地図、全体地図の矩形、旧URLの復元に適用します。元CSVは変更せず、再生成時にも適用します。番号1の座標が訂正された場合は、訂正済みの座標が表示されます。

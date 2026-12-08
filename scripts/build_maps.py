@@ -63,7 +63,7 @@ def build(path):
                     flag='番号欠落';note='CSV '+str(line)+'行目';label='?';issue(area,line,'番号欠落',original,'座標は表示')
                 else:
                     flag='番号要確認';note=original;label=label[:24] or '?';issue(area,line,'番号要確認',original,'原表記を表示')
-            points.append([label,round(lat,6),round(lng,6),flag,note,line])
+            points.append([label,lat,lng,flag,note,line])
         conflicts={n for n,v in numbers.items() if len(v)>1}
         for p in points:
             if p[0] in conflicts and not p[3]:

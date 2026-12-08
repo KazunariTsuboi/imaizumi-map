@@ -7,6 +7,8 @@
 #overview{white-space:nowrap;background:#eaf2fb;border-color:#c8dbef;color:#155cae} .area-label{background:none;border:0;display:flex;justify-content:center;align-items:center;pointer-events:none!important}.area-label span{pointer-events:auto;cursor:pointer;white-space:nowrap;color:#17496e;background:#fff;border:1px solid #467aa6;border-radius:5px;padding:3px 6px;font-size:12px;font-weight:750;line-height:1.2;box-shadow:0 1px 3px #0002}.area-label:hover span,.area-label:focus span{background:#155cae;color:white}.overview-note{font-size:11px;color:#526b7b}#map:focus{outline:none}@media(max-width:540px){header{flex-wrap:wrap;gap:5px;padding:6px 8px}.heading{flex:1;min-width:100px}#overview{font-size:12px}#fit{font-size:12px}#prev,#next{min-width:30px}#count{font-size:10px}#status{top:100px}}
 #up{white-space:nowrap} .area-label.group-marker span{background:#eaf2fb;border:2px solid #155cae;color:#17496e;border-radius:9px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:15px}.area-label.group-marker span small{font-size:10px;font-weight:600;line-height:1.1}.area-label.group-marker:hover span,.area-label.group-marker:focus span{background:#155cae;color:white}.group-jump{display:flex;align-items:center;justify-content:space-between;text-align:left;flex-shrink:0;background:#eaf2fb;color:#155cae}.group-jump small{font-weight:500;font-size:11px}@media(max-width:540px){#up{font-size:12px}}
 .panel-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.panel-nav button{min-height:36px;padding:6px 9px}.panel-nav button:disabled{opacity:.45}.panel-nav #panel-path{font-size:13px;font-weight:700;overflow-wrap:anywhere;flex:1;min-width:70px}.group-jump{min-height:48px}.group-jump[aria-current=true]{border-color:#155cae}.panel-empty{padding:12px;color:#647988;font-size:13px}
+
+.location-control{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.location-control button{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 10px;background:#fff;border:1px solid #bac9d2;box-shadow:0 1px 5px #0003;color:#155cae;white-space:nowrap}.location-control button[aria-pressed=true]{background:#eaf2fb;border-color:#155cae}.location-control button svg{width:22px;height:22px;flex:none}.location-control .location-stop{min-height:36px;font-size:12px;color:#526b7b}.location-status{background:#fff;border-radius:6px;padding:6px 8px;box-shadow:0 1px 5px #0002;font-size:12px;max-width:min(240px,75vw);text-align:right;color:#183246}
 </style></head><body>
 <header><button id="choose" aria-expanded="false" hidden>☰ 区域一覧</button><div class="heading"><div class="eyebrow">TERRITORY MAP</div><h1 id="title">区域地図</h1><div id="count"></div></div><button id="prev" aria-label="前の区域" hidden>‹</button><button id="next" aria-label="次の区域" hidden>›</button><button id="up" hidden>‹ 1つ戻る</button><button id="overview" hidden>全区域地図</button><button id="fit" disabled>表示範囲</button></header>
 <main id="map" aria-label="区域の地図" hidden></main><section id="landing" hidden><h2>区域地図</h2><p>区域データを読み込めませんでした。ローカルで開く場合は catalog.json を選択するか、同梱の全区域HTMLを使用してください。</p><input id="file" type="file" accept=".json,application/json" aria-label="区域一覧ファイル"></section><div id="status" role="status" hidden></div><footer>番号は区域カードに対応 <span id="warning"></span></footer>
@@ -63,7 +65,64 @@ const message=s=>{$('status').textContent=s;$('status').hidden=!s};
 const cmp=(a,b)=>{const x=a.a.split('-').map(Number),y=b.a.split('-').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]??-1)-(y[i]??-1);if(d)return d}return 0};
 function validate(d){if(!d||!/^\d+(?:-\d+)+$/.test(d.a)||!Array.isArray(d.p)||d.p.length>2000)throw Error('区域データが不正です');for(const p of d.p){if(!Array.isArray(p)||typeof p[0]!=='string'||p[0].length>100||!Number.isFinite(p[1])||Math.abs(p[1])>85.05112878||!Number.isFinite(p[2])||Math.abs(p[2])>180)throw Error('地点データが不正です')}if(d.a==='8-4-7')return {...d,p:d.p.filter(p=>!(p[0]==='1'&&Math.round(p[1]*1e6)===35431662&&Math.round(p[2]*1e6)===139384815))};return d}
 async function decode(token){if(!/^v[12]\.[A-Za-z0-9_-]{1,30000}$/.test(token))throw Error('地図リンクが不正です');const s=token.slice(3).replace(/-/g,'+').replace(/_/g,'/');const b=Uint8Array.from(atob(s.padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));const reader=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();let total=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>512000){await reader.cancel();throw Error('地図データが大きすぎます')}chunks.push(value)}return validate(JSON.parse(await new Blob(chunks).text()))}
-function initMap(){if(map)return;if(!window.L)throw Error('Leafletを読み込めません。ネット接続を確認してください');$('landing').hidden=true;$('map').hidden=false;map=L.map('map',{minZoom:5,maxZoom:21});const attribution='<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>';const pale=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxNativeZoom:18,minZoom:5,maxZoom:21,attribution});const std=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',{maxNativeZoom:18,minZoom:5,maxZoom:21,attribution});const layers={'地理院地図（淡色）':pale,'地理院地図（標準）':std};if(/^https?:$/.test(location.protocol))layers.OpenStreetMap=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:19,maxZoom:21,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});let failures=0;for(const layer of Object.values(layers)){layer.on('tileerror',()=>{if(map.hasLayer(layer)&&++failures>=3&&(current<0||areas[current]?.p.length)){tileError=true;message('背景地図を読み込めません。右上から地図を切り替えてください。')}});layer.on('tileload',()=>{if(map.hasLayer(layer)){failures=0;if(tileError){tileError=false;message('')}}})}map.on('baselayerchange',()=>{failures=0;if(tileError){tileError=false;message('')}});(layers.OpenStreetMap || pale).addTo(map);L.control.layers(layers,null,{position:'topright'}).addTo(map);overlapLines=L.layerGroup().addTo(map);markers=L.featureGroup().addTo(map);labels=L.layerGroup().addTo(map);map.on('zoomend',layoutPointPins);map.on('zoomend moveend resize',layoutLabels);window.addEventListener('resize',()=>map.invalidateSize())}
+
+/* Current location is session-only, independent of territory layers. */
+function installLocationControl(map){
+  const pane=map.createPane('locationPane');pane.style.zIndex='640';pane.style.pointerEvents='none';
+  const layer=L.layerGroup().addTo(map);
+  let watchId=null, generation=0, active=false, pendingCenter=false, last=null, dot=null, accuracy=null;
+  const control=L.control({position:'bottomright'});
+  control.onAdd=()=>{
+    const box=L.DomUtil.create('div','location-control');
+    L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);
+    const status=L.DomUtil.create('div','location-status',box);status.setAttribute('role','status');status.hidden=true;
+    const locate=L.DomUtil.create('button','location-locate',box);locate.type='button';
+    locate.setAttribute('aria-label','現在地を表示・中心に移動');locate.setAttribute('aria-pressed','false');
+    locate.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg><span>現在地</span>';
+    const stop=L.DomUtil.create('button','location-stop',box);stop.type='button';stop.textContent='現在地を非表示';stop.hidden=true;
+    const say=(text)=>{if(status.textContent!==text)status.textContent=text;status.hidden=!text};
+    const center=()=>{if(last){pendingCenter=false;map.setView(last,Math.max(map.getZoom(),17),{animate:false})}};
+    const reset=()=>{
+      generation++;active=false;pendingCenter=false;
+      if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}
+      layer.clearLayers();dot=null;accuracy=null;last=null;
+      locate.setAttribute('aria-pressed','false');stop.hidden=true;
+    };
+    const errorText=(err)=>err.code===1?'位置情報の利用が許可されていません。ブラウザーの設定を確認してください。':err.code===3?'現在地の取得がタイムアウトしました。もう一度お試しください。':'現在地を取得できません。位置情報の設定や通信状況を確認してください。';
+    locate.addEventListener('click',()=>{
+      if(active){if(last)center();else pendingCenter=true;return}
+      if(!window.isSecureContext||!navigator.geolocation){say('現在地の表示にはHTTPSと位置情報対応のブラウザーが必要です。');return}
+      active=true;pendingCenter=true;const token=++generation;
+      locate.setAttribute('aria-pressed','true');stop.hidden=false;say('現在地を取得中…');
+      try{
+        watchId=navigator.geolocation.watchPosition(pos=>{
+          if(!active||token!==generation)return;
+          const {latitude,longitude,accuracy:meters}=pos.coords;
+          if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
+          last=L.latLng(latitude,longitude);
+          if(Number.isFinite(meters)&&meters>=0){
+            if(!accuracy)accuracy=L.circle(last,{pane:'locationPane',radius:meters,color:'#1675e0',weight:1,opacity:.55,fillColor:'#3897f4',fillOpacity:.13,interactive:false}).addTo(layer);
+            else accuracy.setLatLng(last).setRadius(meters);
+          }else if(accuracy){layer.removeLayer(accuracy);accuracy=null}
+          if(!dot)dot=L.circleMarker(last,{pane:'locationPane',radius:8,color:'#fff',weight:3,fillColor:'#1675e0',fillOpacity:1,interactive:false}).addTo(layer);
+          else dot.setLatLng(last);
+          dot.bringToFront();
+          say(Number.isFinite(meters)&&meters>=0?'現在地（精度 約'+Math.round(meters)+'m）':'現在地');
+          if(pendingCenter)center();
+        },err=>{
+          if(!active||token!==generation)return;
+          reset();say(errorText(err));
+        },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+      }catch(e){reset();say('現在地を取得できません。ブラウザーの設定を確認してください。')}
+    });
+    stop.addEventListener('click',()=>{reset();say('')});
+    control.onRemove=()=>{reset();say('')};
+    return box;
+  };
+  control.addTo(map);
+}
+
+function initMap(){if(map)return;if(!window.L)throw Error('Leafletを読み込めません。ネット接続を確認してください');$('landing').hidden=true;$('map').hidden=false;map=L.map('map',{minZoom:5,maxZoom:21});const attribution='<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>';const pale=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxNativeZoom:18,minZoom:5,maxZoom:21,attribution});const std=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',{maxNativeZoom:18,minZoom:5,maxZoom:21,attribution});const layers={'地理院地図（淡色）':pale,'地理院地図（標準）':std};if(/^https?:$/.test(location.protocol))layers.OpenStreetMap=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:19,maxZoom:21,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});let failures=0;for(const layer of Object.values(layers)){layer.on('tileerror',()=>{if(map.hasLayer(layer)&&++failures>=3&&(current<0||areas[current]?.p.length)){tileError=true;message('背景地図を読み込めません。右上から地図を切り替えてください。')}});layer.on('tileload',()=>{if(map.hasLayer(layer)){failures=0;if(tileError){tileError=false;message('')}}})}map.on('baselayerchange',()=>{failures=0;if(tileError){tileError=false;message('')}});(layers.OpenStreetMap || pale).addTo(map);L.control.layers(layers,null,{position:'topright'}).addTo(map);overlapLines=L.layerGroup().addTo(map);markers=L.featureGroup().addTo(map);labels=L.layerGroup().addTo(map);installLocationControl(map);map.on('zoomend',layoutPointPins);map.on('zoomend moveend resize',layoutLabels);window.addEventListener('resize',()=>map.invalidateSize())}
 function fit(){if(!map)return;if(current<0){if(scopeBounds?.isValid())map.fitBounds(scopeBounds,{padding:[36,38],maxZoom:17})}else if(areas[current]?.p.length)map.fitBounds(L.latLngBounds(areas[current].p.map(p=>[p[1],p[2]])),{padding:[70,75],maxZoom:19})}
 function navigateHash(hash){if(location.hash!==hash)try{history.pushState(null,'',hash)}catch(e){location.hash=hash}}
 function clearLayers(){markers.clearLayers();labels.clearLayers();overlapLines.clearLayers();pointEntries=[];labelItems=[];map.closePopup()}

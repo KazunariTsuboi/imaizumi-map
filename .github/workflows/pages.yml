@@ -37,6 +37,11 @@ jobs:
           assert Counter(files) == Counter(a['a'] for a in catalog['areas']), 'Catalog does not match CSV files'
           assert len(catalog['areas']) <= 5000, 'Too many areas for the viewer'
           PY
+      - name: Build editor source and test CSV handling
+        run: |
+          python3 scripts/build_editor_data.py data
+          node --test tests/editor-core.test.cjs
+          python3 -m unittest discover -s tests -p 'test_*.py'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

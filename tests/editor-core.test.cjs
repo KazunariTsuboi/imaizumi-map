@@ -1,4 +1,4 @@
-const test=require('node:test'),assert=require('node:assert/strict'),C=require('../docs/editor-core.js');
+const test=require('node:test'),assert=require('node:assert/strict'),C=require('../web/editor-core.js');
 const raw='\uFEFF番号,座標\r\n"番号","位置情報"\r\n"1","35.123456789, 139.123456789"\r\n"2",""\r\n"1","35.123456789, 139.123456789"\r\n"3","不正な値"\r\n';
 const make=()=>C.readFile('2-1-1.csv',raw,'hash');
 test('original text retained including BOM, precision, invalid rows, duplicates',()=>{const f=make();assert.equal(C.output(f),raw);assert.equal(f.rows.length,4);assert.equal(C.point(f.rows[1]),null);assert.deepEqual(C.point(f.rows[0]),[35.123456789,139.123456789]);});

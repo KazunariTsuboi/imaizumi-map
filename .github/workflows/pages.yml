@@ -4,48 +4,54 @@ on:
     branches: [main]
     paths:
       - 'data/**'
-      - 'docs/**'
+      - 'web/**'
+      - 'config/**'
       - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'data/**'
+      - 'web/**'
+      - 'config/**'
+      - 'scripts/**'
+      - 'tests/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: github-pages
+  group: territory-pages-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
   cancel-in-progress: false
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test CSV handling and site build
+        run: |
+          node --test tests/editor-core.test.cjs
+          python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Build site from CSV files
+        run: python3 scripts/build_site.py
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v6
-      - name: Rebuild catalog from CSV files
-        run: |
-          python3 scripts/build_maps.py data --output output --publish-catalog --base-url https://kazunaritsuboi.github.io/imaizumi-map/
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          from collections import Counter
-          from scripts.build_maps import norm
-          files = [norm(p.stem) for p in Path('data').glob('*.csv')]
-          catalog = json.loads(Path('docs/catalog.json').read_text(encoding='utf-8'))
-          assert files, 'No CSV files in data/; refusing to replace the published site'
-          assert Counter(files) == Counter(a['a'] for a in catalog['areas']), 'Catalog does not match CSV files'
-          assert len(catalog['areas']) <= 5000, 'Too many areas for the viewer'
-          PY
-      - name: Build editor source and test CSV handling
-        run: |
-          python3 scripts/build_editor_data.py data
-          node --test tests/editor-core.test.cjs
-          python3 -m unittest discover -s tests -p 'test_*.py'
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: docs
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

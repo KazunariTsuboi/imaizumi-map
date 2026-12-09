@@ -5,7 +5,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from build_maps import build, norm, EXCLUDED_POINTS
+if __package__:
+    from .build_maps import build, norm, EXCLUDED_POINTS
+else:
+    from build_maps import build, norm, EXCLUDED_POINTS
 
 
 def generate(source, destination):
@@ -27,6 +30,6 @@ def generate(source, destination):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('source', type=Path)
-    p.add_argument('--output', type=Path, default=Path('docs/editor-data.json'))
+    p.add_argument('--output', type=Path, default=Path('dist/editor-data.json'))
     a = p.parse_args()
     generate(a.source, a.output)

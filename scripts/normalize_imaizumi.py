@@ -242,7 +242,7 @@ def replace_once(text, old, new, file):
 
 
 def patch_viewer(text):
-    file='docs/index.html'
+    file='web/index.html'
     if 'IMAIZUMI_OVERLAP_V1' in text: return text
     def sub(a,b):
         nonlocal text
@@ -259,7 +259,7 @@ function layoutPointPins(){if(current<0||!map||!map._loaded)return;overlapLines.
 
 
 def patch_editor(text):
-    file='docs/editor.js'
+    file='web/editor.js'
     if 'IMAIZUMI_OVERLAP_V1' in text: return text
     def sub(a,b):
         nonlocal text
@@ -298,7 +298,7 @@ def main():
         if old!=new: changes[p]=new;totals['changed_csv']+=1
     csv_changed=totals['changed_csv']; patches=[]
     if not args.csv_only:
-        for rel,fn in [('docs/index.html',patch_viewer),('docs/editor.js',patch_editor),('scripts/build_maps.py',patch_builder)]:
+        for rel,fn in [('web/index.html',patch_viewer),('web/editor.js',patch_editor),('scripts/build_maps.py',patch_builder)]:
             p=root/rel;old=p.read_bytes();new=fn(old.decode('utf-8')).encode('utf-8')
             if old!=new: changes[p]=new;patches.append(rel)
     # Detect rows whose interpretation would change after removing duplicate rows.

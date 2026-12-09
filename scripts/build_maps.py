@@ -73,8 +73,9 @@ def build(path):
     return dict(sorted(areas.items(),key=lambda kv:key(kv[0]))),issues,stats
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);p.add_argument('--output',type=Path,required=True);p.add_argument('--base-url',default='');p.add_argument('--publish-catalog',action='store_true',help='Copy full coordinate catalog into docs/ for public access');a=p.parse_args()
-    if 'docs' in a.output.resolve().parts: p.error('Private output must not be under docs/')
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);p.add_argument('--output',type=Path,required=True);p.add_argument('--base-url',default='');p.add_argument('--publish-catalog',action='store_true',help='Legacy option: also copy catalog to dist/');a=p.parse_args()
+    root=Path(__file__).resolve().parents[1]
+    if any(a.output.resolve().is_relative_to(root / name) for name in ('docs','web','dist')): p.error('Review output must not be under docs/, web/ or dist/')
     if a.base_url:
         u=urlsplit(a.base_url)
         if u.scheme not in ('http','https') or not u.netloc or u.query or u.fragment:p.error('Invalid base URL')
@@ -83,8 +84,9 @@ def main():
     packed=json.dumps(catalog,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     (out/'catalog.json').write_text(packed,encoding='utf-8')
     if a.publish_catalog:
-        (Path(__file__).resolve().parents[1]/'docs/catalog.json').write_text(packed,encoding='utf-8')
-    template=(Path(__file__).resolve().parents[1]/'docs/index.html').read_text(encoding='utf-8')
+        (root/'dist').mkdir(exist_ok=True)
+        (root/'dist/catalog.json').write_text(packed,encoding='utf-8')
+    template=(Path(__file__).resolve().parents[1]/'web/index.html').read_text(encoding='utf-8')
     assert 'const EMBEDDED = null;' in template
     (out/'all-territory-maps.html').write_text(template.replace('const EMBEDDED = null;','const EMBEDDED = '+packed+';',1),encoding='utf-8')
     with (out/'review.csv').open('w',encoding='utf-8-sig',newline='') as f:

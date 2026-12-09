@@ -1,32 +1,11 @@
 # 区域地図エディター
 
-閲覧ページとは独立した `docs/editor.html` です。公開後のURL:
+閲覧ページとは独立した `web/editor.html` です。公開後のURL:
 https://kazunaritsuboi.github.io/imaizumi-map/editor.html
 
-## 導入
+## ローカル確認
 
-この一式をリポジトリのルートに展開します。既存 `docs/index.html`、`data/`、`scripts/build_maps.py` は変更しません。`.github/workflows/pages.yml` は既存のワークフローに編集データの生成とNodeテストを追加した版です。導入前に `git diff` で確認してください。
-
-```bash
-git switch main
-git pull --ff-only
-git switch -c feature/territory-editor
-# ZIPをリポジトリのルートへ展開
-node --test tests/editor-core.test.cjs
-python3 -m unittest discover -s tests -p 'test_*.py'
-python3 scripts/build_editor_data.py data
-python3 -m http.server 8000 --bind 127.0.0.1
-```
-
-http://localhost:8000/docs/editor.html で操作を確認します。`docs/editor-data.json` は公開時にも自動生成されるため、コミット不要です。
-
-```bash
-git add docs/editor.html docs/editor.css docs/editor.js docs/editor-core.js scripts/build_editor_data.py scripts/apply_editor_export.py tests/editor-core.test.cjs tests/test_apply_editor_export.py .github/workflows/pages.yml EDITOR.md
-git commit -m "Add static territory map editor"
-git push -u origin feature/territory-editor
-```
-
-GitHubでPRを作成し、mainへマージすると通常のPagesワークフローが実行されます。
+`python3 scripts/build_site.py` を実行し、`python3 -m http.server 8000 --bind 127.0.0.1 --directory dist` で http://localhost:8000/editor.html を開きます。生成物はコミットしません。
 
 ## 日常操作
 

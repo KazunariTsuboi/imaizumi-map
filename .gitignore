@@ -5,7 +5,13 @@ private/
 input/
 output/
 catalog.json
-!/docs/catalog.json
 all-territory-maps.html
 summary.json
 __pycache__/
+
+# Generated site and reports
+dist/
+editor-data.json
+normalization-output/
+*.pyc
+.site-*/
